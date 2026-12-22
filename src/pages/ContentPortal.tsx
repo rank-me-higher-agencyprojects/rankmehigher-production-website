@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { teamHeaders } from "@/lib/team-api";
 
 type ContentType = "short-form" | "vsl" | "value-added" | "youtube";
 type EditStatus = "not-started" | "editing" | "review" | "done";
@@ -273,11 +274,12 @@ const ContentPortal = () => {
     const editor = editors.find(e => e.name === editorName);
     if (!editor?.email) return;
     try {
-      await fetch('/api/editor/notify', {
+      const res = await fetch('/api/editor/notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await teamHeaders(),
         body: JSON.stringify({ editorName, editorEmail: editor.email, videos: videoInfos, clientName, shootName }),
       });
+      if (!res.ok) console.error('Editor notification refused:', res.status);
     } catch (err) {
       console.error('Editor notification failed:', err);
     }
@@ -527,7 +529,7 @@ const ContentPortal = () => {
 
   const loadKnowledge = async () => {
     try {
-      const res = await fetch("/api/script/knowledge");
+      const res = await fetch("/api/script/knowledge", { headers: await teamHeaders() });
       const data = await res.json();
       setTrainingDocs(data.trainingDocs || []);
       setApprovedCount((data.approvedScripts || []).length);
@@ -540,7 +542,7 @@ const ContentPortal = () => {
     try {
       const res = await fetch("/api/script/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await teamHeaders(),
         body: JSON.stringify({
           videoTitle: video.title,
           contentType: video.contentType,
@@ -568,9 +570,9 @@ const ContentPortal = () => {
   const approveScript = async (video: ShootVideo) => {
     if (!selectedClient) return;
     try {
-      await fetch("/api/script/approve", {
+      const res = await fetch("/api/script/approve", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await teamHeaders(),
         body: JSON.stringify({
           script: video.script,
           videoTitle: video.title,
@@ -580,6 +582,7 @@ const ContentPortal = () => {
           industry: selectedClient.industry,
         }),
       });
+      if (!res.ok) throw new Error(`refused: ${res.status}`);
       updateVideoScript(video.id, video.script, "approved");
       setApprovedCount(p => p + 1);
       toast({ title: "Script approved", description: "Saved to knowledge base for future AI training." });
@@ -593,7 +596,7 @@ const ContentPortal = () => {
     try {
       const res = await fetch("/api/script/training", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await teamHeaders(),
         body: JSON.stringify(newTraining),
       });
       const data = await res.json();
@@ -609,7 +612,7 @@ const ContentPortal = () => {
 
   const removeTrainingDoc = async (id: string) => {
     try {
-      const res = await fetch(`/api/script/training/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/script/training/${id}`, { method: "DELETE", headers: await teamHeaders() });
       const data = await res.json();
       if (data.success) setTrainingDocs(data.knowledge.trainingDocs);
     } catch {}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { teamHeaders } from '@/lib/team-api';
 import { useAuth } from '@/contexts/AuthContext';
 import type { TeamTask, TeamMember, TaskStatus } from './types';
 
@@ -71,11 +72,12 @@ function rowToMember(row: TeamPortalMemberRow): TeamMember {
 
 async function notifyTelegram(payload: Record<string, string | null | undefined>) {
   try {
-    await fetch('/api/team-tasks/notify', {
+    const res = await fetch('/api/team-tasks/notify', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await teamHeaders(),
       body: JSON.stringify(payload),
     });
+    if (!res.ok) console.error('Task notification refused:', res.status);
   } catch (err) {
     console.error('Task notification failed:', err);
   }
