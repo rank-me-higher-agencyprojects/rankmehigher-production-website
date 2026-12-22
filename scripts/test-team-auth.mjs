@@ -109,6 +109,12 @@ async function call(app, method, route, token) {
   return response.status;
 }
 
+// A page must look at the answer, or it shows a refused change as done.
+for (const page of ["ApplicantTracker", "ContentPortal", "PTOCalendar"]) {
+  const source = fs.readFileSync(path.join(ROOT, "src/pages", `${page}.tsx`), "utf8");
+  same(source.match(/^\s*await fetch\([`'"]\/api\/.*/m)?.[0].trim(), undefined, `${page} ignores an answer`);
+}
+
 const login = await startLogin();
 try {
   for (const file of ["server.js", "api-server.js"]) {

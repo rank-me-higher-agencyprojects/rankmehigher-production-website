@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import HUDOverlay from '@/components/ui/HUDOverlay';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 
 interface Applicant {
@@ -75,6 +76,7 @@ const ScoreBar = ({ label, score }: { label: string; score: number }) => (
 
 const ApplicantTracker: React.FC = () => {
   const isMobile = useIsMobile();
+  const { toast } = useToast();
   const [applicants, setApplicants] = useState<Applicant[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,14 +113,16 @@ const ApplicantTracker: React.FC = () => {
   const updateStatus = async (id: string, newStatus: string) => {
     try {
       const headers = await getAuthHeaders();
-      await fetch(`/api/applicants/${id}/status`, {
+      const res = await fetch(`/api/applicants/${id}/status`, {
         method: 'PATCH',
         headers,
         body: JSON.stringify({ status: newStatus }),
       });
+      if (!res.ok) throw new Error(`refused: ${res.status}`);
       setApplicants(prev => prev.map(a => a.id === id ? { ...a, status: newStatus } : a));
     } catch (err) {
       console.error('Failed to update status:', err);
+      toast({ title: 'Status not saved', description: 'Please try again, or sign in again.', variant: 'destructive' });
     }
   };
 
@@ -126,11 +130,13 @@ const ApplicantTracker: React.FC = () => {
     if (!confirm('Remove this applicant?')) return;
     try {
       const headers = await getAuthHeaders();
-      await fetch(`/api/applicants/${id}`, { method: 'DELETE', headers });
+      const res = await fetch(`/api/applicants/${id}`, { method: 'DELETE', headers });
+      if (!res.ok) throw new Error(`refused: ${res.status}`);
       setApplicants(prev => prev.filter(a => a.id !== id));
       if (expandedId === id) setExpandedId(null);
     } catch (err) {
       console.error('Failed to delete:', err);
+      toast({ title: 'Applicant not removed', description: 'Please try again, or sign in again.', variant: 'destructive' });
     }
   };
 

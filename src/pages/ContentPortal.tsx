@@ -599,6 +599,7 @@ const ContentPortal = () => {
         headers: await teamHeaders(),
         body: JSON.stringify(newTraining),
       });
+      if (!res.ok) throw new Error(`refused: ${res.status}`);
       const data = await res.json();
       if (data.success) {
         setTrainingDocs(data.knowledge.trainingDocs);
