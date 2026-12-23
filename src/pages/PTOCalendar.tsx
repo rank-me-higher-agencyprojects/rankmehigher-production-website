@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { teamHeaders } from "@/lib/team-api";
 import { useToast } from "@/hooks/use-toast";
 import HUDOverlay from "@/components/ui/HUDOverlay";
 
@@ -103,10 +104,13 @@ const PTOCalendar = () => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "PTO added!" });
+      const headers = await teamHeaders();
       fetch("/api/pto/notify", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ member_name: form.member_name, start_date: selStart, end_date: selEnd, type: form.type, notes: form.notes || null }),
+      }).then((res) => {
+        if (!res.ok) console.error("PTO notification refused:", res.status);
       }).catch(() => {});
       setForm({ member_name: "", type: "vacation", notes: "" });
       cancelRange();

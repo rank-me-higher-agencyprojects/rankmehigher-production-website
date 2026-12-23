@@ -3,6 +3,7 @@ import OpenAI from 'openai';
 import fs from 'fs';
 import path from 'path';
 import multer from 'multer';
+import { requireTeam } from './team-auth.js';
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -289,20 +290,12 @@ ${answersText}`;
   }
 });
 
-function verifySupabaseAuth(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-  next();
-}
-
-app.get('/api/applicants', verifySupabaseAuth, (req, res) => {
+app.get('/api/applicants', requireTeam('applicant-tracker'), (req, res) => {
   const applicants = loadApplicants();
   res.json({ applicants });
 });
 
-app.patch('/api/applicants/:id/status', verifySupabaseAuth, (req, res) => {
+app.patch('/api/applicants/:id/status', requireTeam('applicant-tracker'), (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
   const validStatuses = ['new', 'reviewing', 'interview', 'hired', 'rejected'];
@@ -318,7 +311,7 @@ app.patch('/api/applicants/:id/status', verifySupabaseAuth, (req, res) => {
   res.json({ success: true, applicant: applicants[idx] });
 });
 
-app.delete('/api/applicants/:id', verifySupabaseAuth, (req, res) => {
+app.delete('/api/applicants/:id', requireTeam('applicant-tracker'), (req, res) => {
   const { id } = req.params;
   let applicants = loadApplicants();
   const idx = applicants.findIndex(a => a.id === id);
@@ -368,7 +361,7 @@ function saveScriptKnowledge(data) {
   fs.writeFileSync(SCRIPT_KNOWLEDGE_FILE, JSON.stringify(data, null, 2));
 }
 
-app.post('/api/script/generate', async (req, res) => {
+app.post('/api/script/generate', requireTeam('content-portal'), async (req, res) => {
   try {
     const { videoTitle, contentType, clientName, clientBusiness, clientIndustry, shootNotes, existingScript, userPrompt } = req.body;
     const knowledge = loadScriptKnowledge();
@@ -439,11 +432,11 @@ Write the complete script now.`;
   }
 });
 
-app.get('/api/script/knowledge', (req, res) => {
+app.get('/api/script/knowledge', requireTeam('content-portal'), (req, res) => {
   res.json(loadScriptKnowledge());
 });
 
-app.post('/api/script/training', (req, res) => {
+app.post('/api/script/training', requireTeam('content-portal'), (req, res) => {
   const { title, content } = req.body;
   if (!title || !content) return res.status(400).json({ error: 'Title and content required' });
   const knowledge = loadScriptKnowledge();
@@ -452,14 +445,14 @@ app.post('/api/script/training', (req, res) => {
   res.json({ success: true, knowledge });
 });
 
-app.delete('/api/script/training/:id', (req, res) => {
+app.delete('/api/script/training/:id', requireTeam('content-portal'), (req, res) => {
   const knowledge = loadScriptKnowledge();
   knowledge.trainingDocs = knowledge.trainingDocs.filter(d => d.id !== req.params.id);
   saveScriptKnowledge(knowledge);
   res.json({ success: true, knowledge });
 });
 
-app.post('/api/script/approve', (req, res) => {
+app.post('/api/script/approve', requireTeam('content-portal'), (req, res) => {
   const { script, videoTitle, contentType, clientName, clientBusiness, industry } = req.body;
   if (!script) return res.status(400).json({ error: 'Script required' });
   const knowledge = loadScriptKnowledge();
@@ -494,7 +487,7 @@ async function sendPTOTelegram(text) {
   }
 }
 
-app.post('/api/pto/notify', async (req, res) => {
+app.post('/api/pto/notify', requireTeam('pto-calendar'), async (req, res) => {
   try {
     const { member_name, start_date, end_date, type, notes } = req.body;
     if (!member_name || !start_date || !end_date) return res.status(400).json({ error: 'Missing fields' });
@@ -518,7 +511,7 @@ app.post('/api/pto/notify', async (req, res) => {
   }
 });
 
-app.get('/api/pto/reminders', async (req, res) => {
+app.get('/api/pto/reminders', requireTeam('pto-calendar'), async (req, res) => {
   try {
     const { createClient } = await import('@supabase/supabase-js');
     const supabaseUrl = process.env.SUPABASE_URL;
@@ -551,7 +544,7 @@ app.get('/api/pto/reminders', async (req, res) => {
   }
 });
 
-app.post('/api/editor/notify', async (req, res) => {
+app.post('/api/editor/notify', requireTeam('content-portal'), async (req, res) => {
   try {
     const { editorName, editorEmail, videos, clientName, shootName } = req.body;
     if (!editorEmail || !videos || videos.length === 0) {
@@ -598,7 +591,7 @@ app.post('/api/editor/notify', async (req, res) => {
 
 const TEAM_TASKS_CHAT_ID = '-1003715756363';
 
-app.post('/api/team-tasks/notify', async (req, res) => {
+app.post('/api/team-tasks/notify', requireTeam('team-tasks'), async (req, res) => {
   try {
     const { type, taskTitle, assigneeName, priority, dueDate, oldStatus, newStatus, movedBy } = req.body;
     if (!taskTitle) return res.status(400).json({ error: 'Missing task title' });
